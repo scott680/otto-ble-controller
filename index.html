@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arduino Nano 四軸步態機器人控制台</title>
+  <style>
+    :root {
+      --bg: #080b12;
+      --panel: #111622;
+      --panel-2: #161d2d;
+      --border: #242e46;
+      --text: #e8eefc;
+      --muted: #8b99b8;
+      --accent: #3b82f6;
+      --accent-2: #7c3aed;
+      --danger: #ef4444;
+      --ok: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    .wrap { max-width: 1200px; margin: 0 auto; display: grid; gap: 14px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .top-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; }
+    .title { font-size: 18px; font-weight: 700; margin: 0 0 4px; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), #2563eb); border: none; }
+    .btn-mj {
+      width: 100%;
+      padding: 14px;
+      font-size: 15px;
+      background: linear-gradient(90deg, #6366f1, #8b5cf6, #06b6d4);
+      border: none;
+      border-radius: 12px;
+      color: #fff;
+      font-weight: 700;
+    }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px; font-size: 12px;
+      background: #1a2133; border: 1px solid var(--border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+    .dot.on { background: var(--ok); }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    @media (max-width: 900px) { .grid-3 { grid-template-columns: 1fr; } }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 76px);
+      grid-template-rows: repeat(3, 64px);
+      gap: 8px;
+      justify-content: center;
+      margin: 12px 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .dpad .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px; }
+    .dpad .stop { background: #3a151b; border-color: #7f1d1d; color: #fca5a5; }
+    .dpad .empty { pointer-events: none; opacity: 0; }
+    .hint { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.5; }
+
+    .cruise-box {
+      margin-top: 14px; padding: 12px; border-radius: 12px;
+      background: var(--panel-2); border: 1px solid var(--border);
+    }
+    .cruise-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .dist-val { font-size: 26px; font-weight: 800; color: #38bdf8; margin-top: 8px; }
+    .bar-bg { height: 8px; background: #0c1220; border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #22c55e, #eab308, #ef4444); transition: width 0.2s; }
+
+    .log-box {
+      height: 250px; overflow-y: auto; background: #090d16;
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+    }
+    .log-line { margin-bottom: 5px; word-break: break-all; }
+    .log-t { color: var(--muted); margin-right: 6px; }
+
+    .moves-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-top: 12px; }
+    .move-card {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 10px; text-align: center; cursor: pointer;
+    }
+    .move-card:hover { border-color: var(--accent); }
+    .move-face { font-size: 20px; font-weight: 800; letter-spacing: 2px; color: #93c5fd; margin-bottom: 6px; }
+    .move-name { font-size: 14px; font-weight: 700; }
+    .move-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card top-bar">
+    <div>
+      <h1 class="title">Arduino Nano 四軸步態機器人控制台</h1>
+      <div class="sub">JDY-23 BLE (0xFFE0/0xFFE1) · 9600 bps · HC-SR04 15cm 避障 · Pin 13 蜂鳴器</div>
+    </div>
+    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+      <span class="status-pill"><span id="bleDot" class="dot"></span><span id="bleStatus">未連線</span></span>
+      <button id="btnConnect" class="btn btn-primary">連接藍牙</button>
+      <button id="btnDisconnect" class="btn" disabled>中斷連線</button>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong>方向控制盤</strong>
+        <span id="modeBadge" class="status-pill">待機中 (IDLE)</span>
+      </div>
+      <div class="dpad">
+        <span class="empty"></span>
+        <button class="btn" data-hold="W">▲<span>前進</span></button>
+        <span class="empty"></span>
+
+        <button class="btn" data-hold="L">◀<span>左轉</span></button>
+        <button class="btn stop" id="btnStop">■<span>停止</span></button>
+        <button class="btn" data-hold="R">▶<span>右轉</span></button>
+
+        <span class="empty"></span>
+        <button class="btn" data-hold="S">▼<span>後退</span></button>
+        <span class="empty"></span>
+      </div>
+      <div class="hint">按住方向鍵持續移動，放開自動送出停止；也可使用鍵盤 W / A / S / D 或空白鍵。</div>
+    </div>
+
+    <div class="card">
+      <strong>功能與感測狀態</strong>
+      <div style="margin-top:12px;">
+        <button id="btnRandomMj" class="btn-mj">麥可·傑克森隨機跳舞 + 配樂 (M)</button>
+      </div>
+      <div class="cruise-box">
+        <div class="cruise-head">
+          <div>
+            <div style="font-weight:700; font-size:14px;">掃地機式自動巡航 (15cm 遇障換向)</div>
+            <div class="sub">遇障礙雙嗶警戒、倒退並隨機換向</div>
+          </div>
+          <button id="btnCruise" class="btn">啟動巡航 (A)</button>
+        </div>
+        <div class="dist-val"><span id="distVal">--</span> cm</div>
+        <div class="bar-bg"><div id="distBar" class="bar-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <strong>即時通訊紀錄 (Log)</strong>
+        <button id="btnClearLog" class="btn" style="padding:5px 10px; font-size:12px;">清除</button>
+      </div>
+      <div id="logBox" class="log-box"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>一鍵機器人動作圖鑑（點擊卡片立即表演）</strong>
+    <div id="movesGrid" class="moves-grid"></div>
+  </div>
+</div>
+
+<script>
+  const SERVICE_UUID = 0xFFE0;
+  const CHAR_UUID    = 0xFFE1;
+
+  let bleDevice = null;
+  let txChar = null;
+  let rxChar = null;
+  let rxBuffer = "";
+
+  const MOVES = [
+    { id: "1", face: "( >_< )", name: "太空漫步", sub: "Moonwalk (#1)" },
+    { id: "2", face: "( /o_o )", name: "反重力傾斜", sub: "Smooth Criminal (#2)" },
+    { id: "3", face: "( ^o^)/", name: "Beat It 側踢", sub: "Side Kick (#3)" },
+    { id: "4", face: "( '~' )", name: "踮腳滑擺", sub: "Tiptoe Swing (#4)" },
+    { id: "5", face: "( o_O )", name: "顫慄波浪", sub: "Thriller Wave (#5)" },
+    { id: "6", face: "( ★‿★ )", name: "麥可金曲串燒", sub: "MJ Medley (#6)" }
+  ];
+
+  const logBox = document.getElementById("logBox");
+  const bleDot = document.getElementById("bleDot");
+  const bleStatus = document.getElementById("bleStatus");
+  const btnConnect = document.getElementById("btnConnect");
+  const btnDisconnect = document.getElementById("btnDisconnect");
+  const modeBadge = document.getElementById("modeBadge");
+  const distVal = document.getElementById("distVal");
+  const distBar = document.getElementById("distBar");
+
+  function addLog(tag, msg) {
+    const now = new Date();
+    const ts = now.toTimeString().slice(0, 8);
+    const div = document.createElement("div");
+    div.className = "log-line";
+    div.innerHTML = `<span class="log-t">[${ts}]</span><b>${tag}</b> ${msg}`;
+    logBox.appendChild(div);
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  function setConnectedState(connected, name = "") {
+    bleDot.classList.toggle("on", connected);
+    bleStatus.textContent = connected ? `已連線 (${name || "JDY-23"})` : "未連線";
+    btnConnect.disabled = connected;
+    btnDisconnect.disabled = !connected;
+  }
+
+  async function sendCmd(cmd) {
+    if (!txChar) {
+      addLog("WARN", `尚未連線藍牙，無法送出指令 "${cmd}"`);
+      return;
+    }
+    try {
+      const data = new TextEncoder().encode(cmd);
+      if (txChar.writeValueWithoutResponse) {
+        await txChar.writeValueWithoutResponse(data);
+      } else {
+        await txChar.writeValue(data);
+      }
+      addLog("TX", cmd);
+    } catch (err) {
+      addLog("ERR", `傳送失敗: ${err.message}`);
+    }
+  }
+
+  function handleIncomingLine(line) {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    addLog("RX", trimmed);
+
+    if (trimmed.startsWith("DIST:")) {
+      const cm = parseInt(trimmed.slice(5), 10);
+      if (!Number.isNaN(cm)) {
+        distVal.textContent = cm >= 999 ? "999+" : cm;
+        const pct = Math.max(0, Math.min(100, (1 - Math.min(cm, 60) / 60) * 100));
+        distBar.style.width = `${pct}%`;
+      }
+    } else if (trimmed.startsWith("MODE:")) {
+      modeBadge.textContent = trimmed.replace("MODE:", "");
+    }
+  }
+
+  function onNotify(event) {
+    const chunk = new TextDecoder().decode(event.target.value);
+    rxBuffer += chunk;
+    const parts = rxBuffer.split(/\r?\n/);
+    rxBuffer = parts.pop();
+    parts.forEach(handleIncomingLine);
+  }
+
+  async function connectBle() {
+    if (!navigator.bluetooth) {
+      addLog("ERR", "此瀏覽器不支援 Web Bluetooth（iOS 請使用 Bluefy）");
+      return;
+    }
+    try {
+      addLog("SYS", "正在搜尋 BLE 裝置...");
+      bleDevice = await navigator.bluetooth.requestDevice({
+        filters: [{ services: [SERVICE_UUID] }],
+        optionalServices: [SERVICE_UUID]
+      });
+      bleDevice.addEventListener("gattserverdisconnected", () => {
+        setConnectedState(false);
+        txChar = null;
+        rxChar = null;
+        addLog("SYS", "藍牙已中斷連線");
+      });
+
+      const server = await bleDevice.gatt.connect();
+      const service = await server.getPrimaryService(SERVICE_UUID);
+      txChar = await service.getCharacteristic(CHAR_UUID);
+      rxChar = txChar;
+
+      if (rxChar.startNotifications) {
+        await rxChar.startNotifications();
+        rxChar.addEventListener("characteristicvaluechanged", onNotify);
+      }
+
+      setConnectedState(true, bleDevice.name);
+      addLog("SYS", `已連線至 ${bleDevice.name || "JDY-23"}`);
+    } catch (err) {
+      addLog("ERR", `連線取消或失敗: ${err.message}`);
+    }
+  }
+
+  async function disconnectBle() {
+    if (bleDevice && bleDevice.gatt.connected) {
+      bleDevice.gatt.disconnect();
+    }
+    setConnectedState(false);
+  }
+
+  btnConnect.addEventListener("click", connectBle);
+  btnDisconnect.addEventListener("click", disconnectBle);
+  document.getElementById("btnClearLog").addEventListener("click", () => { logBox.innerHTML = ""; });
+
+  // 按住方向鍵移動，放開自動送出 X 停止
+  let activeHoldCmd = null;
+  function startHold(cmd) {
+    if (activeHoldCmd === cmd) return;
+    activeHoldCmd = cmd;
+    sendCmd(cmd);
+  }
+  function stopHold() {
+    if (!activeHoldCmd) return;
+    activeHoldCmd = null;
+    sendCmd("X");
+  }
+
+  document.querySelectorAll("[data-hold]").forEach((btn) => {
+    const cmd = btn.getAttribute("data-hold");
+    btn.addEventListener("pointerdown", (e) => { e.preventDefault(); startHold(cmd); });
+    btn.addEventListener("pointerup", stopHold);
+    btn.addEventListener("pointercancel", stopHold);
+    btn.addEventListener("pointerleave", stopHold);
+  });
+  window.addEventListener("blur", stopHold);
+
+  document.getElementById("btnStop").addEventListener("click", () => {
+    activeHoldCmd = null;
+    sendCmd("X");
+  });
+  document.getElementById("btnCruise").addEventListener("click", () => sendCmd("A"));
+  document.getElementById("btnRandomMj").addEventListener("click", () => sendCmd("M"));
+
+  // 產生 6 組 MJ 舞步卡片
+  const movesGrid = document.getElementById("movesGrid");
+  MOVES.forEach((m) => {
+    const card = document.createElement("div");
+    card.className = "move-card";
+    card.innerHTML = `<div class="move-face">${m.face}</div><div class="move-name">${m.name}</div><div class="move-sub">${m.sub}</div>`;
+    card.addEventListener("click", () => sendCmd(m.id));
+    movesGrid.appendChild(card);
+  });
+
+  // 鍵盤快捷鍵
+  window.addEventListener("keydown", (e) => {
+    if (e.repeat) return;
+    const k = e.key.toLowerCase();
+    if (k === "w" || e.key === "ArrowUp") startHold("W");
+    else if (k === "s" || e.key === "ArrowDown") startHold("S");
+    else if (k === "a" || e.key === "ArrowLeft") startHold("L");
+    else if (k === "d" || e.key === "ArrowRight") startHold("R");
+    else if (e.code === "Space") { e.preventDefault(); stopHold(); sendCmd("X"); }
+    else if (k === "m") sendCmd("M");
+    else if (k === "b") sendCmd("A");
+  });
+  window.addEventListener("keyup", (e) => {
+    const k = e.key.toLowerCase();
+    if (["w", "s", "a", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
+      stopHold();
+    }
+  });
+
+  addLog("SYS", "控制台就緒，請使用 Bluefy 開啟 HTTPS 網址並點擊「連接藍牙」。");
+</script>
+</body>
+</html>
