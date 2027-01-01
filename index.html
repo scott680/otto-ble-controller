@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Otto Robot 控制台</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #181b21;
+      --surface-2: #22262e;
+      --border: #2e3440;
+      --text: #eceff4;
+      --muted: #9aa3b2;
+      --accent: #4c8bf5;
+      --danger: #d9534f;
+      --success: #3fb950;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      padding: 14px;
+      padding-bottom: 32px;
+    }
+
+    .container { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .header h1 { font-size: 1.05rem; font-weight: 600; }
+    .header p { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+    .conn-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: 999px; font-size: 0.75rem;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #6b7280; }
+    .badge.on { color: #8ce99a; border-color: rgba(63, 185, 80, 0.45); }
+    .badge.on .dot { background: var(--success); }
+
+    button {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 9px 14px;
+      cursor: pointer;
+      transition: background 0.12s, transform 0.08s;
+    }
+    button:active { transform: scale(0.96); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+    /* 全域緊急停止橫幅 */
+    .btn-estop {
+      width: 100%;
+      padding: 13px;
+      font-size: 0.95rem;
+      letter-spacing: 0.5px;
+      background: #2b1819;
+      border: 1px solid var(--danger);
+      color: #ff9c9c;
+    }
+    .btn-estop:active { background: var(--danger); color: #fff; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    @media (min-width: 720px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+
+    .sec-title {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 0.84rem; font-weight: 600; color: var(--muted); margin-bottom: 12px;
+    }
+
+    /* 方向盤 */
+    .dpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 280px; margin: 0 auto; }
+    .dpad button { padding: 16px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .dpad span.sub { font-size: 0.68rem; color: var(--muted); font-weight: 400; }
+    .empty { visibility: hidden; }
+
+    /* 動作與音樂切換 */
+    .dance-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .dance-row label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--muted); cursor: pointer; }
+    .dance-row input { accent-color: var(--accent); width: 16px; height: 16px; }
+
+    .act-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .act-grid button { padding: 12px 10px; }
+
+    .sonic-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .sonic-active { border-color: var(--success); color: #8ce99a; background: rgba(63, 185, 80, 0.1); }
+
+    /* 伺服馬達滑桿微調 */
+    .servo-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 640px) { .servo-grid { grid-template-columns: 1fr 1fr; gap: 12px 20px; } }
+    .slider-item { display: flex; flex-direction: column; gap: 4px; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); }
+    .slider-head strong { color: var(--text); font-weight: 600; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+    /* Log */
+    .log {
+      background: #0b0d10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      height: 110px;
+      overflow-y: auto;
+      padding: 8px 10px;
+      font-family: ui-monospace, monospace;
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 頂部連線列 -->
+    <div class="card header">
+      <div>
+        <h1>Otto 機器人控制台</h1>
+        <p>JDY-23 BLE · 7 軸伺服微調 · 超音波偵測</p>
+      </div>
+      <div class="conn-group">
+        <span id="statusBadge" class="badge"><span class="dot"></span><span id="statusTxt">未連線</span></span>
+        <label style="font-size:0.74rem;color:var(--muted);display:flex;align-items:center;gap:4px;">
+          <input type="checkbox" id="showAll" /> 顯示全部
+        </label>
+        <button id="btnConn" class="btn-primary">連接藍牙</button>
+        <button id="btnDisc" disabled>中斷</button>
+      </div>
+    </div>
+
+    <!-- 全域緊急停止鍵 -->
+    <button class="btn-estop" data-cmd="x" data-label="緊急停止並歸位">
+      ■ 緊急停止並全部歸回基準點 (x)
+    </button>
+
+    <!-- 方向與動作 -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="sec-title">
+          <span>移動方向盤</span>
+          <span id="lastCmd">待機</span>
+        </div>
+        <div class="dpad">
+          <div class="empty"></div>
+          <button data-cmd="w" data-label="前進">▲<span class="sub">前進 (w)</span></button>
+          <div class="empty"></div>
+          <button data-cmd="L" data-label="左轉">◀<span class="sub">左轉 (L)</span></button>
+          <button class="btn-danger" data-cmd="x" data-label="停止歸位">■<span class="sub" style="color:#ffd8d8;">停止 (x)</span></button>
+          <button data-cmd="R" data-label="右轉">▶<span class="sub">右轉 (R)</span></button>
+          <div class="empty"></div>
+          <button data-cmd="s" data-label="後退">▼<span class="sub">後退 (s)</span></button>
+          <div class="empty"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title"><span>動作與超音波</span></div>
+
+        <div class="dance-row">
+          <button id="btnDance" class="btn-primary" style="flex:1;">跳舞 15 秒</button>
+          <label><input type="checkbox" id="chkMusic" checked /> 播放音樂</label>
+        </div>
+
+        <div class="act-grid">
+          <button data-cmd="q" data-label="左手擺動">左手擺動 (q)</button>
+          <button data-cmd="e" data-label="右手擺動">右手擺動 (e)</button>
+          <button data-cmd="m" data-label="雙手齊擺">雙手齊擺 (m)</button>
+          <button data-cmd="j" data-label="頭部 ±50°">頭部 ±50° (j)</button>
+        </div>
+
+        <div class="sonic-row">
+          <button id="btnSonicOn" data-cmd="o" data-label="開啟超音波">開啟超音波 (o)</button>
+          <button id="btnSonicOff" class="sonic-active" data-cmd="p" data-label="關閉超音波">關閉超音波 (p)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 各伺服馬達角度微調 -->
+    <div class="card">
+      <div class="sec-title">
+        <span>伺服馬達角度微調</span>
+        <button id="btnResetSliders" style="padding:4px 10px;font-size:0.74rem;">重設並歸位</button>
+      </div>
+      <div class="servo-grid">
+        <div class="slider-item">
+          <div class="slider-head"><span>YL 左髖 (D2)</span><strong id="val0">90°</strong></div>
+          <input type="range" min="30" max="150" value="90" data-id="0" data-unit="°" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head"><span>YR 右髖 (D3)</span><strong id="val1">90°</strong></div>
+          <input type="range" min="30" max="150" value="90" data-id="1" data-unit="°" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head"><span>RL 左腳踝 (D4)</span><strong id="val2">90°</strong></div>
+          <input type="range" min="30" max="150" value="90" data-id="2" data-unit="°" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head"><span>RR 右腳踝 (D5)</span><strong id="val3">90°</strong></div>
+          <input type="range" min="30" max="150" value="90" data-id="3" data-unit="°" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head"><span>左手 360° 基準 (D6)</span><strong id="val4">1500us</strong></div>
+          <input type="range" min="1300" max="1700" value="1500" data-id="4" data-unit="us" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head"><span>右手 360° 基準 (D7)</span><strong id="val5">1500us</strong></div>
+          <input type="range" min="1300" max="1700" value="1500" data-id="5" data-unit="us" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head"><span>頭部 360° 基準 (D8)</span><strong id="val6">1500us</strong></div>
+          <input type="range" min="1300" max="1700" value="1500" data-id="6" data-unit="us" />
+        </div>
+      </div>
+    </div>
+
+    <!-- 通訊紀錄 -->
+    <div class="card">
+      <div class="sec-title">
+        <span>通訊紀錄</span>
+        <button id="btnClear" style="padding:4px 10px;font-size:0.74rem;">清除</button>
+      </div>
+      <div id="logBox" class="log"><div>[系統] 控制台就緒。</div></div>
+    </div>
+  </div>
+
+  <script>
+    const SERVICE_UUID = 0xffe0;
+    const CHAR_UUID = 0xffe1;
+    let bleDevice = null, bleChar = null;
+    const enc = new TextEncoder();
+
+    const statusBadge = document.getElementById("statusBadge");
+    const statusTxt = document.getElementById("statusTxt");
+    const btnConn = document.getElementById("btnConn");
+    const btnDisc = document.getElementById("btnDisc");
+    const lastCmd = document.getElementById("lastCmd");
+    const logBox = document.getElementById("logBox");
+    const btnSonicOn = document.getElementById("btnSonicOn");
+    const btnSonicOff = document.getElementById("btnSonicOff");
+
+    function log(msg) {
+      const t = new Date().toTimeString().slice(0, 8);
+      const d = document.createElement("div");
+      d.textContent = `[${t}] ${msg}`;
+      logBox.appendChild(d);
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function setUI(on, name = "") {
+      statusBadge.classList.toggle("on", on);
+      statusTxt.textContent = on ? `已連線：${name || "JDY-23"}` : "未連線";
+      btnConn.disabled = on;
+      btnDisc.disabled = !on;
+    }
+
+    async function sendRaw(str, label = "") {
+      if (label) lastCmd.textContent = label;
+      if (!bleChar) {
+        log(`(未連線) -> ${str.trim()}`);
+        return;
+      }
+      try {
+        const data = enc.encode(str);
+        if (bleChar.properties.writeWithoutResponse) {
+          await bleChar.writeValueWithoutResponse(data);
+        } else {
+          await bleChar.writeValue(data);
+        }
+        log(`TX: ${str.trim()} ${label ? "(" + label + ")" : ""}`);
+      } catch (e) {
+        log(`傳送失敗: ${e.message}`);
+      }
+    }
+
+    btnConn.addEventListener("click", async () => {
+      if (!navigator.bluetooth) {
+        alert("請使用 Android Chrome 開啟 HTTPS 網址");
+        return;
+      }
+      try {
+        const opts = document.getElementById("showAll").checked
+          ? { acceptAllDevices: true, optionalServices: [SERVICE_UUID] }
+          : { filters: [{ services: [SERVICE_UUID] }], optionalServices: [SERVICE_UUID] };
+        bleDevice = await navigator.bluetooth.requestDevice(opts);
+        bleDevice.addEventListener("gattserverdisconnected", () => {
+          bleChar = null;
+          setUI(false);
+          log("藍牙已斷線");
+        });
+        const srv = await bleDevice.gatt.connect();
+        const svc = await srv.getPrimaryService(SERVICE_UUID);
+        bleChar = await svc.getCharacteristic(CHAR_UUID);
+        setUI(true, bleDevice.name);
+        log("藍牙連線成功");
+      } catch (e) {
+        log(`連線錯誤: ${e.message}`);
+      }
+    });
+
+    btnDisc.addEventListener("click", () => bleDevice?.gatt?.connected && bleDevice.gatt.disconnect());
+
+    document.querySelectorAll("[data-cmd]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const cmd = btn.dataset.cmd;
+        if (cmd === "o") { btnSonicOn.classList.add("sonic-active"); btnSonicOff.classList.remove("sonic-active"); }
+        if (cmd === "p" || cmd === "x") { btnSonicOff.classList.add("sonic-active"); btnSonicOn.classList.remove("sonic-active"); }
+        sendRaw(cmd, btn.dataset.label);
+      });
+    });
+
+    document.getElementById("btnDance").addEventListener("click", () => {
+      const withMusic = document.getElementById("chkMusic").checked;
+      sendRaw(withMusic ? "k" : "n", withMusic ? "跳舞(有音樂)" : "跳舞(靜音)");
+    });
+
+    // 滑桿微調 (節流 60ms 避免塞爆藍牙)
+    const timers = {};
+    document.querySelectorAll('input[type="range"]').forEach(el => {
+      el.addEventListener("input", () => {
+        const id = el.dataset.id;
+        const unit = el.dataset.unit;
+        document.getElementById("val" + id).textContent = el.value + unit;
+        clearTimeout(timers[id]);
+        timers[id] = setTimeout(() => sendRaw(`V${id},${el.value}\n`, `微調#${id}`), 60);
+      });
+    });
+
+    document.getElementById("btnResetSliders").addEventListener("click", () => {
+      document.querySelectorAll('input[type="range"]').forEach(el => {
+        const id = Number(el.dataset.id);
+        const def = id <= 3 ? 90 : 1500;
+        el.value = def;
+        document.getElementById("val" + id).textContent = def + el.dataset.unit;
+      });
+      sendRaw("h", "全部歸位");
+    });
+
+    document.getElementById("btnClear").addEventListener("click", () => logBox.innerHTML = "");
+  </script>
+</body>
+</html>
